@@ -96,7 +96,7 @@ func TestAnalyzer(t *testing.T) {
 
 func TestAnalyzerSuggestedFixes(t *testing.T) {
 	analyzer := NewAnalyzer()
-	analysistest.RunWithSuggestedFixes(t, analysistest.TestData(), analyzer, "raw_string_multiline")
+	analysistest.RunWithSuggestedFixes(t, analysistest.TestData(), analyzer, "raw_string_multiline", "word_endings")
 }
 
 func Test_checkOneKey(t *testing.T) {
@@ -222,6 +222,41 @@ func Test_checkOneKey(t *testing.T) {
 			},
 			wantNew:  "this line include duplicate word	and",
 			wantKey:  "and",
+			wantFind: true,
+		},
+		{
+			name:     "single letter after a duplicate",
+			args:     args{raw: "the the Z", key: "the"},
+			wantNew:  "the Z",
+			wantKey:  "the",
+			wantFind: true,
+		},
+		{
+			name:     "single letter duplicate at end",
+			args:     args{raw: "Press A A"},
+			wantNew:  "Press A",
+			wantKey:  "A",
+			wantFind: true,
+		},
+		{
+			name:     "multibyte duplicate at end",
+			args:     args{raw: "次は 東京 東京"},
+			wantNew:  "次は 東京",
+			wantKey:  "東京",
+			wantFind: true,
+		},
+		{
+			name:     "trailing ideographic space",
+			args:     args{raw: "the the café\u3000"},
+			wantNew:  "the café\u3000",
+			wantKey:  "the",
+			wantFind: true,
+		},
+		{
+			name:     "excluded numbers after a duplicate",
+			args:     args{raw: "the the 12 12 34 34"},
+			wantNew:  "the 12 12 34 34",
+			wantKey:  "the",
 			wantFind: true,
 		},
 	}
