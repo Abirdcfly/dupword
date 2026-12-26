@@ -1,0 +1,4 @@
+package word_endings
+
+const greeting = "Visit the café" // want "Duplicate words"
+const route = `Next stop 東京`      // want "Duplicate words"

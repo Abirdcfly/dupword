@@ -247,7 +247,12 @@ func (a *analyzer) checkOneKey(raw, key string) (new string, findWord string, fi
 	wordStart, spaceStart := 0, 0
 	curWord, preWord := "", ""
 	lastSpace := ""
-	var lastRune int32
+	isDuplicate := func() bool {
+		return curWord != "" && curWord == preWord && (key == "" || curWord == key) &&
+			!a.excludeWords(cutTrailingCommas(curWord))
+	}
+
+	var lastRune rune
 	for i, r := range raw {
 		if !unicode.IsSpace(r) && unicode.IsSpace(lastRune) {
 			// word start position
@@ -260,13 +265,11 @@ func (a *analyzer) checkOneKey(raw, key string) (new string, findWord string, fi
 				                   preWord: the
 			*/
 			symbol := raw[spaceStart:i]
-			if ((key != "" && curWord == key) || key == "") && curWord == preWord && curWord != "" {
-				if !a.excludeWords(cutTrailingCommas(curWord)) {
-					find = true
-					findWordMap[curWord] = true
-					newLine.WriteString(lastSpace)
-					symbol = ""
-				}
+			if isDuplicate() {
+				find = true
+				findWordMap[curWord] = true
+				newLine.WriteString(lastSpace)
+				symbol = ""
 			} else {
 				newLine.WriteString(lastSpace)
 				newLine.WriteString(curWord)
@@ -278,40 +281,25 @@ func (a *analyzer) checkOneKey(raw, key string) (new string, findWord string, fi
 			// space start position
 			spaceStart = i
 			curWord = raw[wordStart:i]
-		} else if i == len(raw)-1 && !unicode.IsSpace(r) {
-			// last position (non-space): write the final word
-			word := raw[wordStart:]
-			if ((key != "" && word == key) || key == "") && word == preWord {
-				if !a.excludeWords(cutTrailingCommas(word)) {
-					find = true
-					findWordMap[word] = true
-				}
-			} else {
-				newLine.WriteString(lastSpace)
-				newLine.WriteString(word)
-			}
 		}
 		lastRune = r
 	}
-	// Flush remaining content when the string ends with whitespace:
-	// the last word (curWord) and trailing whitespace haven't been written yet.
-	if len(raw) > 0 && unicode.IsSpace(rune(raw[len(raw)-1])) {
-		if curWord != "" {
-			if ((key != "" && curWord == key) || key == "") && curWord == preWord && curWord != "" {
-				if !a.excludeWords(cutTrailingCommas(curWord)) {
-					find = true
-					findWordMap[curWord] = true
-				} else {
-					newLine.WriteString(lastSpace)
-					newLine.WriteString(curWord)
-				}
-			} else {
-				newLine.WriteString(lastSpace)
-				newLine.WriteString(curWord)
-			}
-		}
-		newLine.WriteString(raw[spaceStart:])
+
+	// A range index points to the first byte of a rune. Finish the last word
+	// after the loop, including when it started on the final iteration.
+	if !unicode.IsSpace(lastRune) {
+		curWord = raw[wordStart:]
+		spaceStart = len(raw)
 	}
+	if isDuplicate() {
+		find = true
+		findWordMap[curWord] = true
+	} else {
+		newLine.WriteString(lastSpace)
+		newLine.WriteString(curWord)
+	}
+	newLine.WriteString(raw[spaceStart:])
+
 	if find {
 		new = newLine.String()
 		findWordSlice := make([]string, len(findWordMap))
