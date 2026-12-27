@@ -140,6 +140,12 @@ func (a *analyzer) fixDuplicateWordInComment(pass *analysis.Pass, f *ast.File) {
 		}
 		var preLine *ast.Comment
 		for _, c := range cg.List {
+			// gofmt uses a tab for code blocks and spaces for lists.
+			// Don't check example code or compare across its boundaries.
+			if strings.HasPrefix(c.Text, CommentPrefix+"\t") || strings.HasPrefix(c.Text, CommentPrefix+" \t") {
+				preLine = nil
+				continue
+			}
 			update, keyword, find := a.Check(c.Text)
 			if find {
 				pass.Report(analysis.Diagnostic{Pos: c.Slash, End: c.End(), Message: fmt.Sprintf(Message, keyword), SuggestedFixes: []analysis.SuggestedFix{{
